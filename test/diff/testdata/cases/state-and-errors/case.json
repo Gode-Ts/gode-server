@@ -1,0 +1,10 @@
+{"knownGap": "the original compiler supports neither module state, async helpers that throw, nor error handlers",
+ "requests": [
+  {"method": "POST", "path": "/items?name=red-apple"},
+  {"method": "POST", "path": "/items?name=blue"},
+  {"method": "POST", "path": "/items"},
+  {"method": "GET", "path": "/items?prefix=b"},
+  {"method": "GET", "path": "/items"},
+  {"method": "GET", "path": "/items/1"},
+  {"method": "GET", "path": "/items/9"}
+]}

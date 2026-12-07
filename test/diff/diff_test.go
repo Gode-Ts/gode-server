@@ -1,9 +1,11 @@
-// Package diff_test runs each app in testdata/cases twice: compiled to Go by
-// gode, and as TypeScript on Node against a reference implementation of the
-// gopress API. Both servers get the same requests and must answer the same
-// status, content type and body. A case with "knownGap" documents a construct
-// godec does not handle yet: it must still differ (or fail to build), so the
-// suite notices when a gap is fixed and the marker can be removed.
+// Package diff_test runs each app in testdata/cases compiled to Go by gode,
+// once per gopress compiler (the original one and "v2", the typed
+// pipeline), and as TypeScript on Node against a reference implementation of
+// the gopress API. The servers get the same requests and must answer the same
+// status, content type and body. A case with "knownGap" (original compiler)
+// or "knownGapV2" documents a construct that compiler does not handle yet: it
+// must still differ (or fail to build), so the suite notices when a gap is
+// fixed and the marker can be removed.
 package diff_test
 
 import (
@@ -29,9 +31,12 @@ import (
 )
 
 type diffCase struct {
-	KnownGap string        `json:"knownGap"`
-	Requests []diffRequest `json:"requests"`
+	KnownGap   string        `json:"knownGap"`
+	KnownGapV2 string        `json:"knownGapV2"`
+	Requests   []diffRequest `json:"requests"`
 }
+
+var compilers = []string{"legacy", "v2"}
 
 type diffRequest struct {
 	Method  string            `json:"method"`
@@ -66,31 +71,37 @@ func TestGopressMatchesNode(t *testing.T) {
 			continue
 		}
 		name := entry.Name()
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			spec := loadCase(t, filepath.Join(casesDir, name, "case.json"))
-			appSrc := filepath.Join(casesDir, name, "app.ts")
-			mismatches, buildErr := runCase(t, root, gode, node, appSrc, spec)
-			switch {
-			case spec.KnownGap == "" && buildErr != nil:
-				t.Fatalf("gode build failed:\n%v", buildErr)
-			case spec.KnownGap == "" && len(mismatches) > 0:
-				t.Fatalf("Go and Node disagree:\n%s", strings.Join(mismatches, "\n"))
-			case spec.KnownGap != "" && buildErr == nil && len(mismatches) == 0:
-				t.Fatalf("known gap %q is fixed: Go and Node now agree; remove knownGap from case.json", spec.KnownGap)
-			case spec.KnownGap != "":
-				t.Logf("known gap: %s", spec.KnownGap)
-			}
-		})
+		for _, compiler := range compilers {
+			t.Run(name+"/"+compiler, func(t *testing.T) {
+				t.Parallel()
+				spec := loadCase(t, filepath.Join(casesDir, name, "case.json"))
+				gap, gapKey := spec.KnownGap, "knownGap"
+				if compiler == "v2" {
+					gap, gapKey = spec.KnownGapV2, "knownGapV2"
+				}
+				appSrc := filepath.Join(casesDir, name, "app.ts")
+				mismatches, buildErr := runCase(t, root, gode, node, appSrc, compiler, spec)
+				switch {
+				case gap == "" && buildErr != nil:
+					t.Fatalf("gode build failed:\n%v", buildErr)
+				case gap == "" && len(mismatches) > 0:
+					t.Fatalf("Go and Node disagree:\n%s", strings.Join(mismatches, "\n"))
+				case gap != "" && buildErr == nil && len(mismatches) == 0:
+					t.Fatalf("known gap %q is fixed: Go and Node now agree; remove %s from case.json", gap, gapKey)
+				case gap != "":
+					t.Logf("known gap: %s", gap)
+				}
+			})
+		}
 	}
 }
 
-func runCase(t *testing.T, root, gode, node, appSrc string, spec diffCase) ([]string, error) {
+func runCase(t *testing.T, root, gode, node, appSrc, compiler string, spec diffCase) ([]string, error) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 
-	bin, err := buildGoApp(ctx, t, root, gode, appSrc)
+	bin, err := buildGoApp(ctx, t, root, gode, appSrc, compiler)
 	if err != nil {
 		return nil, err
 	}
@@ -108,13 +119,13 @@ func runCase(t *testing.T, root, gode, node, appSrc string, spec diffCase) ([]st
 	return mismatches, nil
 }
 
-func buildGoApp(ctx context.Context, t *testing.T, root, gode, appSrc string) (string, error) {
+func buildGoApp(ctx context.Context, t *testing.T, root, gode, appSrc, compiler string) (string, error) {
 	dir := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(dir, "src"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	copyFile(t, appSrc, filepath.Join(dir, "src", "app.ts"))
-	manifest := `{"framework": "gopress", "entry": "./src", "out": "./.gode/gen", "package": "app",
+	manifest := `{"framework": "gopress", "compiler": "` + compiler + `", "entry": "./src", "out": "./.gode/gen", "package": "app",
   "server": {"host": "127.0.0.1", "port": 3000},
   "build": {"workDir": "./.gode/work", "binDir": "./.gode/bin", "distDir": "./dist"}}`
 	if err := os.WriteFile(filepath.Join(dir, "gode.json"), []byte(manifest), 0o644); err != nil {

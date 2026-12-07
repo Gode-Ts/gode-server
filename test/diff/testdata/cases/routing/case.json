@@ -1,0 +1,9 @@
+{"knownGap": "the original compiler does not handle header lookups by index or route chains this way",
+ "requests": [
+  {"method": "GET", "path": "/user/42"},
+  {"method": "GET", "path": "/user/me"},
+  {"method": "GET", "path": "/thing"},
+  {"method": "POST", "path": "/thing"},
+  {"method": "GET", "path": "/admin/stats"},
+  {"method": "GET", "path": "/admin/stats", "headers": {"X-Api-Key": "k"}}
+]}
