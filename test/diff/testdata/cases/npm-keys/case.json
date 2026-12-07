@@ -1,0 +1,7 @@
+{"knownGap": "the original compiler cannot import npm packages; here functions typed by property names (keyof, T[K], Pick), an options-or-string parameter and typeof on unknown",
+ "requests": [
+  {"method": "GET", "path": "/item/0"},
+  {"method": "GET", "path": "/item/1"},
+  {"method": "GET", "path": "/names"},
+  {"method": "GET", "path": "/walk"}
+]}
