@@ -1,29 +1,32 @@
 import gopress from "gopress"
-import { groupBy, sumBy, mapTo, head } from "collkit"
+import { paginate, Ring } from "stackkit"
+import type { Page } from "stackkit"
 
-interface Order { id: number; customer: string; total: number }
+interface Book {
+  title: string
+  year: number
+}
 
 const app = gopress()
-const orders: Order[] = [
-  { id: 1, customer: "ana", total: 30 },
-  { id: 2, customer: "bo", total: 12.5 },
-  { id: 3, customer: "ana", total: 7 },
+const books: Book[] = [
+  { title: "Ficciones", year: 1944 },
+  { title: "Rayuela", year: 1963 },
+  { title: "Aleph", year: 1949 },
 ]
+const recent = new Ring<string>(2)
 
-app.get("/report", (req, res) => {
-  const byCustomer = groupBy(orders, (o) => o.customer)
-  const rows = mapTo(Object.keys(byCustomer), (name) => ({ name: name, spent: sumBy(byCustomer[name], (o) => o.total) }))
-  const top = head(rows)
-  res.json({ rows: rows, first: top !== undefined ? top.name : "", ids: mapTo(orders, (o) => "#" + o.id) })
+app.get("/books", (req, res) => {
+  const page: Page<Book> = paginate(books, 2, 0)
+  const rest = paginate(books, 2, 1)
+  res.json({ titles: page.items.map((b) => b.title), total: page.total, next: page.next ?? -1, last: rest.items[0].year, more: rest.next === undefined })
 })
 
-app.get("/customer/:name", (req, res) => {
-  const mine = groupBy(orders, (o) => o.customer)[req.params.name]
-  if (mine === undefined) {
-    res.status(404).json({ error: "no orders" })
-    return
-  }
-  res.json({ count: mine.length, total: sumBy(mine, (o) => o.total) })
+app.get("/visit", (req, res) => {
+  recent.add("a").add("b").add("c")
+  const years = new Ring<number>(3)
+  years.add(1944).add(1963)
+  const latest = recent.latest()
+  res.json({ recent: recent.toArray(), size: recent.size, latest: latest ?? "", lengths: recent.map((s) => s.length * 10).toArray(), decades: years.map((y) => Math.floor(y / 10) * 10).toArray() })
 })
 
 export default app

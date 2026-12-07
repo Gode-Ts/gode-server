@@ -1,6 +1,5 @@
-{"knownGap": "the original compiler cannot import npm packages; here their generic functions are instantiated per call",
+{"knownGap": "the original compiler cannot import npm packages; here a generic interface (Page<T>) and a generic class (Ring<T>) instantiated by each use",
  "requests": [
-  {"method": "GET", "path": "/report"},
-  {"method": "GET", "path": "/customer/ana"},
-  {"method": "GET", "path": "/customer/zoe"}
+  {"method": "GET", "path": "/books"},
+  {"method": "GET", "path": "/visit"}
 ]}
