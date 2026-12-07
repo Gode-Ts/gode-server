@@ -1,0 +1,9 @@
+{"knownGap": "the original compiler cannot import npm packages; here their classes come from the package's typings",
+ "requests": [
+  {"method": "GET", "path": "/quote/book"},
+  {"method": "GET", "path": "/quote/book?qty=3&currency=ARS"},
+  {"method": "GET", "path": "/quote/pen?qty=2&off=10"},
+  {"method": "GET", "path": "/quote/pen?qty=0"},
+  {"method": "POST", "path": "/shared/a"},
+  {"method": "POST", "path": "/shared/b"}
+]}
