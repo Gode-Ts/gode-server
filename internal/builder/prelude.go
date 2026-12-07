@@ -56,9 +56,9 @@ func GeneratePrelude(cfg config.Config) string {
 declare type GodeMiddlewareResult = {
   continue: boolean
   ctx: GodeContext
-  status: number
-  body: string
-  contentType: string
+  status?: number
+  body?: string
+  contentType?: string
 }
 `)
 	return b.String()
