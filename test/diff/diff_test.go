@@ -23,6 +23,7 @@ import (
 	"reflect"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -112,7 +113,7 @@ func runCase(t *testing.T, root, gode, node, appSrc, compiler string, spec diffC
 	for _, req := range spec.Requests {
 		goResp := doRequest(t, goURL, req)
 		nodeResp := doRequest(t, nodeURL, req)
-		if diff := compare(goResp, nodeResp); diff != "" {
+		if diff := compare(goResp, nodeResp, compiler == "v2"); diff != "" {
 			mismatches = append(mismatches, fmt.Sprintf("%s %s: %s", req.Method, req.Path, diff))
 		}
 	}
@@ -222,7 +223,7 @@ func doRequest(t *testing.T, base string, spec diffRequest) observed {
 	return observed{Status: resp.StatusCode, ContentType: mediaType, Body: string(body)}
 }
 
-func compare(goResp, nodeResp observed) string {
+func compare(goResp, nodeResp observed, keyOrder bool) string {
 	var diffs []string
 	if goResp.Status != nodeResp.Status {
 		diffs = append(diffs, fmt.Sprintf("status go=%d node=%d", goResp.Status, nodeResp.Status))
@@ -230,22 +231,58 @@ func compare(goResp, nodeResp observed) string {
 	if goResp.ContentType != nodeResp.ContentType {
 		diffs = append(diffs, fmt.Sprintf("content-type go=%q node=%q", goResp.ContentType, nodeResp.ContentType))
 	}
-	if !sameBody(goResp, nodeResp) {
+	if !sameBody(goResp, nodeResp, keyOrder) {
 		diffs = append(diffs, fmt.Sprintf("body go=%s node=%s", strconv.Quote(goResp.Body), strconv.Quote(nodeResp.Body)))
 	}
 	return strings.Join(diffs, "; ")
 }
 
-// sameBody compares JSON bodies structurally: key order and the trailing
-// newline of Go's encoder are not part of the program's meaning.
-func sameBody(a, b observed) bool {
+// sameBody compares JSON bodies structurally; the trailing newline of
+// Go's encoder and the spelling of numbers are not part of the program's
+// meaning. keyOrder also compares the order of keys, which the v2 compiler
+// keeps as JavaScript does and the original one, with Go maps, sorts.
+func sameBody(a, b observed, keyOrder bool) bool {
 	if a.ContentType == "application/json" && b.ContentType == "application/json" {
 		var av, bv any
 		if json.Unmarshal([]byte(a.Body), &av) == nil && json.Unmarshal([]byte(b.Body), &bv) == nil {
-			return reflect.DeepEqual(av, bv)
+			return reflect.DeepEqual(av, bv) && (!keyOrder || slices.Equal(jsonKeys(a.Body), jsonKeys(b.Body)))
 		}
 	}
 	return a.Body == b.Body
+}
+
+// jsonKeys lists the keys of every object in a JSON text, in order.
+func jsonKeys(body string) []string {
+	dec := json.NewDecoder(strings.NewReader(body))
+	var keys []string
+	var inObject []bool // per open container: an object, whose next string is a key
+	expectKey := false
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return keys
+		}
+		if d, ok := tok.(json.Delim); ok {
+			switch d {
+			case '{':
+				inObject = append(inObject, true)
+				expectKey = true
+			case '[':
+				inObject = append(inObject, false)
+				expectKey = false
+			default:
+				inObject = inObject[:len(inObject)-1]
+				expectKey = len(inObject) > 0 && inObject[len(inObject)-1]
+			}
+			continue
+		}
+		if expectKey {
+			keys = append(keys, tok.(string))
+			expectKey = false
+			continue
+		}
+		expectKey = len(inObject) > 0 && inObject[len(inObject)-1]
+	}
 }
 
 var nodeVersionRE = regexp.MustCompile(`^v(\d+)\.(\d+)`)
