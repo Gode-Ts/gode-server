@@ -1,0 +1,5 @@
+{"knownGap": "the original compiler cannot import npm packages; here an options object carries Go callbacks",
+ "requests": [
+  {"method": "GET", "path": "/link/ana%20maria"},
+  {"method": "GET", "path": "/link/bo"}
+]}
