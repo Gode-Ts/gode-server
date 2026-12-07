@@ -1,0 +1,4 @@
+{"knownGap": "the original compiler cannot import npm packages; here chainable wrappers whose methods return types picked by conditional types, as lodash's chain()",
+ "requests": [
+  {"method": "GET", "path": "/chain"}
+]}
