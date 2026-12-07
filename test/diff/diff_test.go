@@ -1,6 +1,6 @@
 // Package diff_test runs each app in testdata/cases compiled to Go by gode,
-// once per gopress compiler (the original one and "v2", the typed
-// pipeline), and as TypeScript on Node against a reference implementation of
+// once per gopress compiler ("legacy", the original one, and "v2", the
+// typed pipeline and default), and as TypeScript on Node against a reference implementation of
 // the gopress API. The servers get the same requests and must answer the same
 // status, content type and body. A case with "knownGap" (original compiler)
 // or "knownGapV2" documents a construct that compiler does not handle yet: it

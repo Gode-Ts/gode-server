@@ -103,7 +103,18 @@ export default app
 	if err := os.WriteFile(filepath.Join(appDir, "src", "app.ts"), []byte(app), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(goBin(), "run", "./cmd/gode", "check", "--config", filepath.Join(appDir, "gode.json"))
+	// The default compiler handles toUpperCase; the original one emits it
+	// unchanged, which Go rejects. That is the error mapping under test.
+	manifestPath := filepath.Join(appDir, "gode.json")
+	manifest, err := os.ReadFile(manifestPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pinned := strings.Replace(string(manifest), "{", `{"compiler": "legacy",`, 1)
+	if err := os.WriteFile(manifestPath, []byte(pinned), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(goBin(), "run", "./cmd/gode", "check", "--config", manifestPath)
 	cmd.Dir = root
 	out, err := cmd.CombinedOutput()
 	if err == nil {
