@@ -1,0 +1,7 @@
+{"knownGap": "the original compiler cannot import npm packages; here the package calls the program's callbacks",
+ "requests": [
+  {"method": "GET", "path": "/sorted"},
+  {"method": "GET", "path": "/sorted?desc=1"},
+  {"method": "GET", "path": "/check/100"},
+  {"method": "GET", "path": "/check/10"}
+]}
