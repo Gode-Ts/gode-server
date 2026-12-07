@@ -1,0 +1,7 @@
+{"knownGap": "the original compiler cannot import npm packages; here parameters that take a property name or a function, as lodash's iteratees",
+ "requests": [
+  {"method": "GET", "path": "/sort/name"},
+  {"method": "GET", "path": "/sort/price"},
+  {"method": "GET", "path": "/sort/fn"},
+  {"method": "GET", "path": "/sum"}
+]}
