@@ -1,0 +1,14 @@
+{"knownGap": "the original compiler cannot import npm packages; here their types come from the package itself",
+ "requests": [
+  {"method": "GET", "path": "/slug/Hola%20Mundo%20%C3%91and%C3%BA"},
+  {"method": "GET", "path": "/slug/Gode%20TS?sep=_"},
+  {"method": "GET", "path": "/email/ana@example.com"},
+  {"method": "GET", "path": "/email/nope"},
+  {"method": "GET", "path": "/tags?list=go,%20ts,,node"},
+  {"method": "GET", "path": "/tags?list=aaaaaaaaaa,bbbbbbbbbb,cccccccccc,dddddddddd"},
+  {"method": "GET", "path": "/tags"},
+  {"method": "GET", "path": "/id"},
+  {"method": "GET", "path": "/id"},
+  {"method": "GET", "path": "/define/gode"},
+  {"method": "GET", "path": "/define/rust"}
+]}
