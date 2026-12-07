@@ -1,0 +1,5 @@
+{"knownGap": "the original compiler cannot import npm packages; here mapped and conditional types resolved for each call (a partial-object match, Partial<T>, T extends number ? ...)",
+ "requests": [
+  {"method": "GET", "path": "/where"},
+  {"method": "GET", "path": "/patch"}
+]}
