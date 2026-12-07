@@ -1,0 +1,6 @@
+{"knownGap": "the original compiler cannot import npm packages; here a mapped-type formatter and a boolean-or-function option",
+ "requests": [
+  {"method": "GET", "path": "/table/plain"},
+  {"method": "GET", "path": "/table/sorted"},
+  {"method": "GET", "path": "/table/fancy"}
+]}
