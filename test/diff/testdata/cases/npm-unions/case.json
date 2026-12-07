@@ -1,0 +1,7 @@
+{"knownGap": "the original compiler cannot import npm packages; here callbacks that return one of several types, and null kept apart from undefined",
+ "requests": [
+  {"method": "GET", "path": "/render/plain"},
+  {"method": "GET", "path": "/render/fancy"},
+  {"method": "GET", "path": "/scan"},
+  {"method": "GET", "path": "/clean"}
+]}
