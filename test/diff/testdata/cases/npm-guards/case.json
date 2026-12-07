@@ -1,0 +1,5 @@
+{"knownGap": "the original compiler cannot import npm packages; here type guards (x is T) narrow unknown values and pick a callback's element type, and infer in conditional types reads a property's and an array's type",
+ "requests": [
+  {"method": "GET", "path": "/inbox"},
+  {"method": "GET", "path": "/payload"}
+]}
