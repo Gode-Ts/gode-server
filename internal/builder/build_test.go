@@ -123,3 +123,14 @@ func TestGenerateWorkerGoModUsesTaggedRuntimeWithoutLocalReplace(t *testing.T) {
 		t.Fatalf("remote runtime worker should not include a local replace:\n%s", got)
 	}
 }
+
+func TestAddNPMRequires(t *testing.T) {
+	got, err := builder.AddNPMRequires("module gode.app/worker\n", []byte(`{"modules":["slugify"],"require":{"github.com/dop251/goja":"v0.0.0-1"}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "module gode.app/worker\n\nrequire (\n\tgithub.com/dop251/goja v0.0.0-1\n)\n"
+	if got != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
+	}
+}

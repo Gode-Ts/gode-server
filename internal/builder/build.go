@@ -4,11 +4,13 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -98,7 +100,15 @@ func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, 
 	if err := os.WriteFile(filepath.Join(wrapperDir, "main.go"), []byte(wrapper), 0o644); err != nil {
 		return "", "", "", err
 	}
-	if err := os.WriteFile(filepath.Join(wrapperDir, "go.mod"), []byte(GenerateWorkerGoMod(wrapperDir, cfg.RootDir, cfg.Framework)), 0o644); err != nil {
+	gomod := GenerateWorkerGoMod(wrapperDir, cfg.RootDir, cfg.Framework)
+	if manifest, err := os.ReadFile(filepath.Join(wrapperDir, "gode_npm.json")); err == nil {
+		// godec bundled npm packages; the Go side needs their JavaScript
+		// engine.
+		if gomod, err = AddNPMRequires(gomod, manifest); err != nil {
+			return "", "", "", err
+		}
+	}
+	if err := os.WriteFile(filepath.Join(wrapperDir, "go.mod"), []byte(gomod), 0o644); err != nil {
 		return "", "", "", err
 	}
 	return workDir, srcDir, wrapperDir, nil
@@ -205,6 +215,33 @@ func GenerateWorkerGoMod(wrapperDir string, rootDir string, framework string) st
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// AddNPMRequires adds the Go modules listed in godec's gode_npm.json to a
+// worker go.mod.
+func AddNPMRequires(gomod string, manifest []byte) (string, error) {
+	var m struct {
+		Require map[string]string `json:"require"`
+	}
+	if err := json.Unmarshal(manifest, &m); err != nil {
+		return "", fmt.Errorf("reading gode_npm.json: %w", err)
+	}
+	if len(m.Require) == 0 {
+		return gomod, nil
+	}
+	paths := make([]string, 0, len(m.Require))
+	for p := range m.Require {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	var b strings.Builder
+	b.WriteString(gomod)
+	b.WriteString("\nrequire (\n")
+	for _, p := range paths {
+		fmt.Fprintf(&b, "\t%s %s\n", p, m.Require[p])
+	}
+	b.WriteString(")\n")
+	return b.String(), nil
 }
 
 func localModulePath(rootDir string, wrapperDir string, moduleDir string) (string, bool) {

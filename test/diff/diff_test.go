@@ -125,6 +125,7 @@ func buildGoApp(ctx context.Context, t *testing.T, root, gode, appSrc, compiler 
 		t.Fatal(err)
 	}
 	copyFile(t, appSrc, filepath.Join(dir, "src", "app.ts"))
+	copyCaseExtras(t, filepath.Dir(appSrc), dir, true)
 	manifest := `{"framework": "gopress", "compiler": "` + compiler + `", "entry": "./src", "out": "./.gode/gen", "package": "app",
   "server": {"host": "127.0.0.1", "port": 3000},
   "build": {"workDir": "./.gode/work", "binDir": "./.gode/bin", "distDir": "./dist"}}`
@@ -148,6 +149,7 @@ func buildGoApp(ctx context.Context, t *testing.T, root, gode, appSrc, compiler 
 func nodeAppCommand(ctx context.Context, t *testing.T, root, node, appSrc string) *exec.Cmd {
 	dir := t.TempDir()
 	copyFile(t, appSrc, filepath.Join(dir, "app.ts"))
+	copyCaseExtras(t, filepath.Dir(appSrc), dir, false)
 	pkgDir := filepath.Join(dir, "node_modules", "gopress")
 	if err := os.MkdirAll(pkgDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -328,6 +330,37 @@ func repoRoot(t *testing.T) string {
 		t.Fatal("cannot resolve repo root")
 	}
 	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+}
+
+// copyCaseExtras copies a case's node_modules into an app directory and,
+// for the Go app, its .d.ts files into src.
+func copyCaseExtras(t *testing.T, caseDir, appDir string, goApp bool) {
+	t.Helper()
+	if goApp {
+		decls, _ := filepath.Glob(filepath.Join(caseDir, "*.d.ts"))
+		for _, d := range decls {
+			copyFile(t, d, filepath.Join(appDir, "src", filepath.Base(d)))
+		}
+	}
+	modules := filepath.Join(caseDir, "node_modules")
+	if _, err := os.Stat(modules); err != nil {
+		return
+	}
+	err := filepath.WalkDir(modules, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(caseDir, path)
+		dst := filepath.Join(appDir, rel)
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		copyFile(t, path, dst)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 }
 
 func copyFile(t *testing.T, src, dst string) {
