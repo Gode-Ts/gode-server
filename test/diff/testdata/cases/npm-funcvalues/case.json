@@ -1,4 +1,5 @@
-{"knownGap": "the original compiler cannot import npm packages; here npm functions passed by name (a guard, an index argument) and program functions passed to array methods",
+{"knownGap": "the original compiler cannot import npm packages; here npm functions passed by name (a guard, an index argument) and program functions passed to array methods; npm calls inside array method callbacks",
  "requests": [
-  {"method": "GET", "path": "/names"}
+  {"method": "GET", "path": "/names"},
+  {"method": "GET", "path": "/each"}
 ]}

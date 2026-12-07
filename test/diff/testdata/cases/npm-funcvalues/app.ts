@@ -17,4 +17,11 @@ app.get("/names", (req, res) => {
   res.json({ slugs: each(names, slug), firsts: each(["xyz", "abc"], pick), scores: names.map(score), long: names.filter(isLong).length })
 })
 
+app.get("/each", (req, res) => {
+  const titles = ["Rayuela", "El Aleph"]
+  const slugs = titles.map((t) => slug(t) + "/" + pick(t, 0))
+  const nested = [titles, ["Ficciones"]].map((group) => group.map(slug).join("|"))
+  res.json({ slugs, nested, any: titles.some(isText) })
+})
+
 export default app
