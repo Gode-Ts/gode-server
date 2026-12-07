@@ -1,0 +1,6 @@
+{"requests": [
+  {"method": "GET", "path": "/search?q=gode"},
+  {"method": "GET", "path": "/search?q="},
+  {"method": "GET", "path": "/gone"},
+  {"method": "GET", "path": "/old"}
+]}

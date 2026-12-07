@@ -1,0 +1,2 @@
+{"knownGap": "string methods and properties (toUpperCase, length) are passed through to Go unchanged",
+ "requests": [{"method": "GET", "path": "/shout/ana"}]}

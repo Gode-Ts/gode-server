@@ -1,0 +1,5 @@
+{"requests": [
+  {"method": "GET", "path": "/api/ping"},
+  {"method": "GET", "path": "/api/items/abc"},
+  {"method": "GET", "path": "/ping"}
+]}

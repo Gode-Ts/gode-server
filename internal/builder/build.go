@@ -49,52 +49,83 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	workRoot := cfg.Abs(cfg.Build.WorkDir)
-	if err := os.MkdirAll(workRoot, 0o755); err != nil {
-		return Result{}, err
-	}
-	buildID := buildID(cfg)
-	workDir := filepath.Join(workRoot, buildID)
-	srcDir := filepath.Join(workDir, "src")
-	wrapperDir := filepath.Join(workDir, "wrapper")
-	if err := os.RemoveAll(workDir); err != nil {
-		return Result{}, err
-	}
-	if err := copyDir(cfg.Abs(cfg.Entry), srcDir); err != nil {
-		return Result{}, err
-	}
-	if err := os.WriteFile(filepath.Join(srcDir, "gode_prelude.ts"), []byte(GeneratePrelude(cfg)), 0o644); err != nil {
-		return Result{}, err
-	}
-	if err := os.MkdirAll(wrapperDir, 0o755); err != nil {
-		return Result{}, err
-	}
-	if err := runCommand(ctx, resolved, "check", srcDir, "--config", cfg.Path, "--format", "json"); err != nil {
-		return Result{}, err
-	}
-	if err := runCommand(ctx, resolved, "compile", srcDir, "--config", cfg.Path, "--out", wrapperDir, "--package", "main"); err != nil {
-		return Result{}, err
-	}
-	wrapper, err := GenerateWrapper(cfg, cfg.Server.Host, cfg.Server.Port)
+	workDir, srcDir, wrapperDir, err := prepare(ctx, cfg, resolved, buildID(cfg))
 	if err != nil {
-		return Result{}, err
-	}
-	if err := os.WriteFile(filepath.Join(wrapperDir, "main.go"), []byte(wrapper), 0o644); err != nil {
-		return Result{}, err
-	}
-	if err := os.WriteFile(filepath.Join(wrapperDir, "go.mod"), []byte(GenerateWorkerGoMod(wrapperDir, cfg.RootDir, cfg.Framework)), 0o644); err != nil {
 		return Result{}, err
 	}
 	output := buildOutputPath(cfg, opts.Output)
 	if err := os.MkdirAll(filepath.Dir(output), 0o755); err != nil {
 		return Result{}, err
 	}
-	cmd := exec.CommandContext(ctx, "go", goBuildArgs(output)...)
-	cmd.Dir = wrapperDir
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return Result{}, fmt.Errorf("go build failed: %w\n%s", err, string(out))
+	if err := goBuild(ctx, cfg, wrapperDir, srcDir, output); err != nil {
+		return Result{}, err
 	}
 	return Result{BinaryPath: output, WorkDir: workDir, WrapperDir: wrapperDir}, nil
+}
+
+// prepare copies the TypeScript sources into a fresh work directory, compiles
+// them with godec and writes the Go wrapper module next to the generated code.
+func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, id string) (workDir, srcDir, wrapperDir string, err error) {
+	workRoot := cfg.Abs(cfg.Build.WorkDir)
+	if err := os.MkdirAll(workRoot, 0o755); err != nil {
+		return "", "", "", err
+	}
+	workDir = filepath.Join(workRoot, id)
+	srcDir = filepath.Join(workDir, "src")
+	wrapperDir = filepath.Join(workDir, "wrapper")
+	if err := os.RemoveAll(workDir); err != nil {
+		return "", "", "", err
+	}
+	if err := copyDir(cfg.Abs(cfg.Entry), srcDir); err != nil {
+		return "", "", "", err
+	}
+	if err := os.WriteFile(filepath.Join(srcDir, "gode_prelude.ts"), []byte(GeneratePrelude(cfg)), 0o644); err != nil {
+		return "", "", "", err
+	}
+	if err := os.MkdirAll(wrapperDir, 0o755); err != nil {
+		return "", "", "", err
+	}
+	if err := runCommand(ctx, resolved, "check", srcDir, "--config", cfg.Path, "--format", "json"); err != nil {
+		return "", "", "", err
+	}
+	if err := runCommand(ctx, resolved, "compile", srcDir, "--config", cfg.Path, "--out", wrapperDir, "--package", "main"); err != nil {
+		return "", "", "", err
+	}
+	wrapper, err := GenerateWrapper(cfg, cfg.Server.Host, cfg.Server.Port)
+	if err != nil {
+		return "", "", "", err
+	}
+	if err := os.WriteFile(filepath.Join(wrapperDir, "main.go"), []byte(wrapper), 0o644); err != nil {
+		return "", "", "", err
+	}
+	if err := os.WriteFile(filepath.Join(wrapperDir, "go.mod"), []byte(GenerateWorkerGoMod(wrapperDir, cfg.RootDir, cfg.Framework)), 0o644); err != nil {
+		return "", "", "", err
+	}
+	return workDir, srcDir, wrapperDir, nil
+}
+
+// goBuild compiles the wrapper module. When the generated Go does not compile,
+// the error names the TypeScript locations it came from.
+func goBuild(ctx context.Context, cfg config.Config, wrapperDir, srcDir, output string) error {
+	cmd := exec.CommandContext(ctx, "go", goBuildArgs(output)...)
+	cmd.Dir = wrapperDir
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	mapped := mapGoBuildErrors(string(out), wrapperDir, srcDir, entryDisplayDir(cfg))
+	if len(mapped.Problems) == 0 {
+		return fmt.Errorf("go build failed: %w\n%s", err, string(out))
+	}
+	return mapped
+}
+
+func entryDisplayDir(cfg config.Config) string {
+	entry := cfg.Abs(cfg.Entry)
+	if info, err := os.Stat(entry); err == nil && !info.IsDir() {
+		return filepath.Dir(entry)
+	}
+	return entry
 }
 
 func goBuildArgs(output string) []string {
@@ -111,27 +142,20 @@ func buildOutputPath(cfg config.Config, output string) string {
 	return cfg.Abs(output)
 }
 
+// Check runs the whole pipeline without producing a binary: godec validation,
+// code generation and a type-checking go build of the generated module. A
+// passing check means build will succeed.
 func Check(ctx context.Context, cfg config.Config, compilerPath string) error {
 	resolved, err := compiler.Resolve(compiler.ResolveOptions{Explicit: compilerPath, RootDir: cfg.RootDir})
 	if err != nil {
 		return err
 	}
-	workRoot := cfg.Abs(cfg.Build.WorkDir)
-	if err := os.MkdirAll(workRoot, 0o755); err != nil {
+	workDir, srcDir, wrapperDir, err := prepare(ctx, cfg, resolved, "check-"+buildID(cfg))
+	if err != nil {
 		return err
 	}
-	workDir := filepath.Join(workRoot, "check-"+buildID(cfg))
-	srcDir := filepath.Join(workDir, "src")
-	if err := os.RemoveAll(workDir); err != nil {
-		return err
-	}
-	if err := copyDir(cfg.Abs(cfg.Entry), srcDir); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(srcDir, "gode_prelude.ts"), []byte(GeneratePrelude(cfg)), 0o644); err != nil {
-		return err
-	}
-	return runCommand(ctx, resolved, "check", srcDir, "--config", cfg.Path, "--format", "json")
+	defer os.RemoveAll(workDir)
+	return goBuild(ctx, cfg, wrapperDir, srcDir, os.DevNull)
 }
 
 const (

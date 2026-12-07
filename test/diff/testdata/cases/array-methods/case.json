@@ -1,0 +1,2 @@
+{"knownGap": "array literals and array methods are not supported by the gopress compiler",
+ "requests": [{"method": "GET", "path": "/evens"}]}

@@ -1,0 +1,2 @@
+{"knownGap": "Go folds constant expressions exactly: 0.1 + 0.2 is 0.3, JavaScript gives 0.30000000000000004",
+ "requests": [{"method": "GET", "path": "/float"}]}

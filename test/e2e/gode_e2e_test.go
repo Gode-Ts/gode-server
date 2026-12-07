@@ -85,6 +85,37 @@ func TestGopressBuildProducesStandaloneServer(t *testing.T) {
 	}
 }
 
+func TestCheckRejectsTypeScriptThatGeneratesInvalidGo(t *testing.T) {
+	root := repoRoot(t)
+	appDir := t.TempDir()
+	runGode(t, root, "init", "--framework", "gopress", "--dir", appDir)
+	app := `import gopress, { Request, Response } from "gopress"
+
+const app = gopress()
+
+app.get("/shout/:name", async (req: Request, res: Response) => {
+  const name = req.params.name
+  res.send(name.toUpperCase())
+})
+
+export default app
+`
+	if err := os.WriteFile(filepath.Join(appDir, "src", "app.ts"), []byte(app), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command(goBin(), "run", "./cmd/gode", "check", "--config", filepath.Join(appDir, "gode.json"))
+	cmd.Dir = root
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		t.Fatalf("gode check must fail when the generated Go does not compile:\n%s", out)
+	}
+	for _, want := range []string{"app.ts:7:17 GODE_CODEGEN_002 error:", "toUpperCase"} {
+		if !strings.Contains(string(out), want) {
+			t.Fatalf("gode check output missing %q:\n%s", want, out)
+		}
+	}
+}
+
 func TestDevReloadKeepsOldWorkerOnBuildFailure(t *testing.T) {
 	root := repoRoot(t)
 	appDir := t.TempDir()

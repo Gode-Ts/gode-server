@@ -1,0 +1,5 @@
+{"knownGap": "named middleware functions compile to func(req any, res any, next any) and the handler name is not exported",
+ "requests": [
+  {"method": "GET", "path": "/me", "headers": {"Authorization": "secret"}},
+  {"method": "GET", "path": "/me"}
+]}

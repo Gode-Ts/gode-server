@@ -1,0 +1,2 @@
+{"knownGap": "a missing query parameter is \"\" in Go but undefined in JavaScript, so q === \"\" differs",
+ "requests": [{"method": "GET", "path": "/search"}]}

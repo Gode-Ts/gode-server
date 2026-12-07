@@ -1,0 +1,13 @@
+{
+ "knownGap": "req.body values are unknown (Go any) and the compiler emits them where a string is required",
+ "requests": [
+  {
+   "method": "POST",
+   "path": "/echo",
+   "headers": {
+    "Content-Type": "application/json"
+   },
+   "body": "{\"text\":\"hola\"}"
+  }
+ ]
+}
