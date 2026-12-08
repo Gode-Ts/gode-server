@@ -16,6 +16,7 @@ import (
 
 	"github.com/Gode-Ts/gode-server/internal/compiler"
 	"github.com/Gode-Ts/gode-server/internal/config"
+	"github.com/Gode-Ts/gode-server/internal/gonext"
 )
 
 type Options struct {
@@ -84,6 +85,12 @@ func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, 
 	if err := os.WriteFile(filepath.Join(srcDir, "gode_prelude.ts"), []byte(GeneratePrelude(cfg)), 0o644); err != nil {
 		return "", "", "", err
 	}
+	if cfg.Framework == "gonext" {
+		// The routes of src/pages and src/api, as a gopress app.
+		if _, err := gonext.Generate(srcDir); err != nil {
+			return "", "", "", err
+		}
+	}
 	if err := os.MkdirAll(wrapperDir, 0o755); err != nil {
 		return "", "", "", err
 	}
@@ -100,7 +107,11 @@ func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, 
 	if err := os.WriteFile(filepath.Join(wrapperDir, "main.go"), []byte(wrapper), 0o644); err != nil {
 		return "", "", "", err
 	}
-	gomod := GenerateWorkerGoMod(wrapperDir, cfg.RootDir, cfg.Framework)
+	framework := cfg.Framework
+	if cfg.GopressBased() {
+		framework = "gopress"
+	}
+	gomod := GenerateWorkerGoMod(wrapperDir, cfg.RootDir, framework)
 	if manifest, err := os.ReadFile(filepath.Join(wrapperDir, "gode_npm.json")); err == nil {
 		// godec bundled npm packages; the Go side needs their JavaScript
 		// engine.
@@ -139,7 +150,7 @@ func entryDisplayDir(cfg config.Config) string {
 }
 
 func goBuildArgs(output string) []string {
-	return []string{"build", "-mod=mod", "-o", output, "."}
+	return []string{"build", "-mod=mod", "-buildvcs=false", "-o", output, "."}
 }
 
 func buildOutputPath(cfg config.Config, output string) string {

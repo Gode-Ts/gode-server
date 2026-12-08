@@ -163,8 +163,8 @@ func (c Config) Validate() error {
 	if c.Entry == "" {
 		errs = append(errs, "entry is required")
 	}
-	if c.Framework != "" && c.Framework != "gode" && c.Framework != "gopress" {
-		errs = append(errs, "framework must be one of: gode, gopress")
+	if c.Framework != "" && c.Framework != "gode" && c.Framework != "gopress" && c.Framework != "gonext" {
+		errs = append(errs, "framework must be one of: gode, gopress, gonext")
 	}
 	if c.Server.Port < 0 || c.Server.Port > 65535 {
 		errs = append(errs, "server.port must be between 0 and 65535")
@@ -178,7 +178,7 @@ func (c Config) Validate() error {
 	if _, err := time.ParseDuration(c.Build.ShutdownTimeout); err != nil {
 		errs = append(errs, "build.shutdownTimeout must be a duration")
 	}
-	if c.Framework == "gopress" {
+	if c.GopressBased() {
 		if len(errs) > 0 {
 			sort.Strings(errs)
 			return errors.New(strings.Join(errs, "; "))
@@ -386,4 +386,10 @@ func scanExportedFunctionNames(entry string) map[string]bool {
 		return nil
 	})
 	return names
+}
+
+// GopressBased reports a project that runs on gopress: gopress itself, or
+// gonext, whose file routes make a gopress app.
+func (c Config) GopressBased() bool {
+	return c.Framework == "gopress" || c.Framework == "gonext"
 }

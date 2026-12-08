@@ -17,7 +17,7 @@ func GenerateWrapper(cfg config.Config, host string, port int) (string, error) {
 	if port == 0 {
 		port = cfg.Server.Port
 	}
-	if cfg.Framework == "gopress" {
+	if cfg.GopressBased() {
 		return generateGopressWrapper(host, port)
 	}
 	var b bytes.Buffer

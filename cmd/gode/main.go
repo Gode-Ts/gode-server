@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 
 	"github.com/Gode-Ts/gode-server/internal/builder"
 	"github.com/Gode-Ts/gode-server/internal/config"
@@ -50,30 +51,37 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("gode init", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	dir := fs.String("dir", ".", "project directory")
-	framework := fs.String("framework", "gode", "project framework: gode or gopress")
+	framework := fs.String("framework", "gode", "project framework: gode, gopress or gonext")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
 	manifest := starterManifest
-	app := starterApp
+	sources := map[string]string{"app.ts": starterApp}
 	switch *framework {
 	case "", "gode":
 	case "gopress":
 		manifest = gopressStarterManifest
-		app = gopressStarterApp
+		sources = map[string]string{"app.ts": gopressStarterApp}
+	case "gonext":
+		manifest = strings.Replace(gopressStarterManifest, `"gopress"`, `"gonext"`, 1)
+		sources = map[string]string{
+			filepath.Join("pages", "index.ts"):   gonextStarterPage,
+			filepath.Join("pages", "_layout.ts"): gonextStarterLayout,
+			filepath.Join("api", "hello.ts"):     gonextStarterAPI,
+		}
 	default:
 		fmt.Fprintf(stderr, "init failed: unsupported framework %q\n", *framework)
 		return 2
 	}
-	if err := os.MkdirAll(filepath.Join(*dir, "src"), 0o755); err != nil {
-		fmt.Fprintf(stderr, "init failed: %v\n", err)
-		return 1
-	}
-	files := map[string]string{
-		filepath.Join(*dir, "gode.json"):     manifest,
-		filepath.Join(*dir, "src", "app.ts"): app,
+	files := map[string]string{filepath.Join(*dir, "gode.json"): manifest}
+	for name, content := range sources {
+		files[filepath.Join(*dir, "src", name)] = strings.ReplaceAll(content, "´", "`")
 	}
 	for path, content := range files {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			fmt.Fprintf(stderr, "init failed: %v\n", err)
+			return 1
+		}
 		if _, err := os.Stat(path); err == nil {
 			continue
 		}
@@ -268,4 +276,30 @@ app.get("/users/:id", async (req: Request, res: Response) => {
 })
 
 export default app
+`
+
+// The gonext starters write ´ for a backtick, which Go raw strings cannot hold.
+const gonextStarterPage = `import { Request } from "gonext"
+
+// GET /: a page returns its HTML.
+export default function Home(req: Request): string {
+  const name = req.query.name ?? "world"
+  return ´<h1>Hello, ${name}!</h1><p>Edit src/pages/index.ts.</p>´
+}
+`
+
+const gonextStarterLayout = `import { Request } from "gonext"
+
+// Wraps every page.
+export default function Layout(body: string, req: Request): string {
+  return ´<!doctype html><html><head><meta charset="utf-8"><title>gonext</title></head><body>${body}</body></html>´
+}
+`
+
+const gonextStarterAPI = `import { Request, Response } from "gonext"
+
+// GET /api/hello
+export function GET(req: Request, res: Response): void {
+  res.json({ message: "hello from gonext" })
+}
 `
