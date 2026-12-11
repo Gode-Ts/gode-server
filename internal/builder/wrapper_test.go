@@ -100,3 +100,25 @@ func TestGenerateWrapperForGopressUsesBuildGopressApp(t *testing.T) {
 		t.Fatalf("gopress wrapper should not import gode-runtime:\n%s", src)
 	}
 }
+
+func TestGenerateWrapperForGonextServesTheApp(t *testing.T) {
+	cfg := config.Default()
+	cfg.Framework = "gonext"
+	src, err := builder.GenerateWrapper(cfg, "0.0.0.0", 8080)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"github.com/Gode-Ts/gonext"`,
+		"app := gonext.New()",
+		"BuildGonextApp(app)",
+		`app.ListenAndServe(gonext.ServerConfig{Host: "0.0.0.0", Port: 8080})`,
+	} {
+		if !strings.Contains(src, want) {
+			t.Fatalf("gonext wrapper missing %q:\n%s", want, src)
+		}
+	}
+	if strings.Contains(src, "gode-runtime") || strings.Contains(src, "gopress") {
+		t.Fatalf("gonext wrapper should use only gonext:\n%s", src)
+	}
+}

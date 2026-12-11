@@ -178,7 +178,7 @@ func (c Config) Validate() error {
 	if _, err := time.ParseDuration(c.Build.ShutdownTimeout); err != nil {
 		errs = append(errs, "build.shutdownTimeout must be a duration")
 	}
-	if c.GopressBased() {
+	if c.FileRouted() {
 		if len(errs) > 0 {
 			sort.Strings(errs)
 			return errors.New(strings.Join(errs, "; "))
@@ -388,8 +388,13 @@ func scanExportedFunctionNames(entry string) map[string]bool {
 	return names
 }
 
-// GopressBased reports a project that runs on gopress: gopress itself, or
-// gonext, whose file routes make a gopress app.
+// GopressBased reports a project that runs on gopress.
 func (c Config) GopressBased() bool {
+	return c.Framework == "gopress"
+}
+
+// FileRouted reports a project whose routes come from its code or its
+// files, not from gode.json: gopress and gonext.
+func (c Config) FileRouted() bool {
 	return c.Framework == "gopress" || c.Framework == "gonext"
 }

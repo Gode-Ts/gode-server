@@ -134,3 +134,29 @@ func TestAddNPMRequires(t *testing.T) {
 		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateWorkerGoModForGonext(t *testing.T) {
+	root := t.TempDir()
+	appDir := filepath.Join(root, "app")
+	wrapperDir := filepath.Join(appDir, ".gode", "work", "abc123", "wrapper")
+	if err := os.MkdirAll(wrapperDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := builder.GenerateWorkerGoMod(wrapperDir, appDir, "gonext")
+	if !strings.Contains(got, "github.com/Gode-Ts/gonext v0.1.0") || strings.Contains(got, "replace") ||
+		strings.Contains(got, "gopress") || strings.Contains(got, "gode-runtime") {
+		t.Fatalf("tagged gonext go.mod:\n%s", got)
+	}
+	gonextDir := filepath.Join(root, "gonext")
+	if err := os.MkdirAll(gonextDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(gonextDir, "go.mod"), []byte("module github.com/Gode-Ts/gonext\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got = builder.GenerateWorkerGoMod(wrapperDir, appDir, "gonext")
+	rel, _ := filepath.Rel(wrapperDir, gonextDir)
+	if !strings.Contains(got, "replace github.com/Gode-Ts/gonext => "+filepath.ToSlash(rel)) {
+		t.Fatalf("local gonext go.mod:\n%s", got)
+	}
+}

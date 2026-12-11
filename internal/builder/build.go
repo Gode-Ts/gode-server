@@ -16,7 +16,6 @@ import (
 
 	"github.com/Gode-Ts/gode-server/internal/compiler"
 	"github.com/Gode-Ts/gode-server/internal/config"
-	"github.com/Gode-Ts/gode-server/internal/gonext"
 )
 
 type Options struct {
@@ -84,12 +83,6 @@ func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, 
 	}
 	if err := os.WriteFile(filepath.Join(srcDir, "gode_prelude.ts"), []byte(GeneratePrelude(cfg)), 0o644); err != nil {
 		return "", "", "", err
-	}
-	if cfg.Framework == "gonext" {
-		// The routes of src/pages and src/api, as a gopress app.
-		if _, err := gonext.Generate(srcDir); err != nil {
-			return "", "", "", err
-		}
 	}
 	if err := os.MkdirAll(wrapperDir, 0o755); err != nil {
 		return "", "", "", err
@@ -184,6 +177,8 @@ const (
 	runtimeVersion = "v0.1.2"
 	gopressModule  = "github.com/Gode-Ts/gopress"
 	gopressVersion = "v0.1.17"
+	gonextModule   = "github.com/Gode-Ts/gonext"
+	gonextVersion  = "v0.1.0"
 )
 
 func GenerateWorkerGoMod(wrapperDir string, rootDir string, framework string) string {
@@ -191,6 +186,15 @@ func GenerateWorkerGoMod(wrapperDir string, rootDir string, framework string) st
 	b.WriteString("module gode.app/worker\n\n")
 	b.WriteString("go 1.23.0\n\n")
 	b.WriteString("require (\n")
+	if framework == "gonext" {
+		fmt.Fprintf(&b, "\t%s %s\n", gonextModule, gonextVersion)
+		b.WriteString("\tgolang.org/x/sync v0.15.0\n")
+		b.WriteString(")\n")
+		if local, ok := localModulePath(rootDir, wrapperDir, "gonext"); ok {
+			fmt.Fprintf(&b, "\nreplace %s => %s\n", gonextModule, filepath.ToSlash(local))
+		}
+		return b.String()
+	}
 	if framework == "gopress" {
 		b.WriteString("\t")
 		b.WriteString(gopressModule)
@@ -348,10 +352,12 @@ func copyDir(src, dst string) error {
 			}
 			return os.MkdirAll(target, 0o755)
 		}
-		if !strings.HasSuffix(path, ".ts") {
-			return nil
+		switch filepath.Ext(path) {
+		case ".ts", ".tsx", ".css":
+			// TypeScript, JSX, and the stylesheets a Next.js app imports.
+			return copyFile(path, target)
 		}
-		return copyFile(path, target)
+		return nil
 	})
 }
 

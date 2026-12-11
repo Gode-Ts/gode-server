@@ -65,9 +65,9 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 	case "gonext":
 		manifest = strings.Replace(gopressStarterManifest, `"gopress"`, `"gonext"`, 1)
 		sources = map[string]string{
-			filepath.Join("pages", "index.ts"):   gonextStarterPage,
-			filepath.Join("pages", "_layout.ts"): gonextStarterLayout,
-			filepath.Join("api", "hello.ts"):     gonextStarterAPI,
+			filepath.Join("app", "layout.tsx"):               gonextStarterLayout,
+			filepath.Join("app", "page.tsx"):                 gonextStarterPage,
+			filepath.Join("app", "api", "hello", "route.ts"): gonextStarterAPI,
 		}
 	default:
 		fmt.Fprintf(stderr, "init failed: unsupported framework %q\n", *framework)
@@ -278,28 +278,41 @@ app.get("/users/:id", async (req: Request, res: Response) => {
 export default app
 `
 
-// The gonext starters write ´ for a backtick, which Go raw strings cannot hold.
-const gonextStarterPage = `import { Request } from "gonext"
+// The gonext starters: a Next.js App Router app, as create-next-app
+// makes one, which gode compiles to Go.
+const gonextStarterLayout = `import type { Metadata } from "next"
 
-// GET /: a page returns its HTML.
-export default function Home(req: Request): string {
-  const name = req.query.name ?? "world"
-  return ´<h1>Hello, ${name}!</h1><p>Edit src/pages/index.ts.</p>´
+export const metadata: Metadata = {
+  title: "gonext",
+  description: "Next.js, compiled to Go",
+}
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body>{children}</body>
+    </html>
+  )
 }
 `
 
-const gonextStarterLayout = `import { Request } from "gonext"
+const gonextStarterPage = `type Props = { searchParams: Promise<{ name?: string }> }
 
-// Wraps every page.
-export default function Layout(body: string, req: Request): string {
-  return ´<!doctype html><html><head><meta charset="utf-8"><title>gonext</title></head><body>${body}</body></html>´
+export default async function Home({ searchParams }: Props) {
+  const { name } = await searchParams
+  return (
+    <main>
+      <h1>Hello, {name ?? "world"}!</h1>
+      <p>Edit src/app/page.tsx.</p>
+    </main>
+  )
 }
 `
 
-const gonextStarterAPI = `import { Request, Response } from "gonext"
+const gonextStarterAPI = `import { NextResponse } from "next/server"
 
 // GET /api/hello
-export function GET(req: Request, res: Response): void {
-  res.json({ message: "hello from gonext" })
+export async function GET() {
+  return NextResponse.json({ message: "hello from gonext" })
 }
 `

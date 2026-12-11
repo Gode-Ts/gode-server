@@ -20,6 +20,9 @@ func GenerateWrapper(cfg config.Config, host string, port int) (string, error) {
 	if cfg.GopressBased() {
 		return generateGopressWrapper(host, port)
 	}
+	if cfg.Framework == "gonext" {
+		return generateGonextWrapper(host, port)
+	}
 	var b bytes.Buffer
 	w := func(format string, args ...any) {
 		if len(args) == 0 {
@@ -158,6 +161,32 @@ func generateGopressWrapper(host string, port int) (string, error) {
 	formatted, err := format.Source(b.Bytes())
 	if err != nil {
 		return b.String(), err
+	}
+	return string(formatted), nil
+}
+
+// generateGonextWrapper serves a Next.js app: the files of src/app,
+// which godec registers in BuildGonextApp.
+func generateGonextWrapper(host string, port int) (string, error) {
+	src := fmt.Sprintf(`package main
+
+import (
+	"log"
+
+	"github.com/Gode-Ts/gonext"
+)
+
+func main() {
+	app := gonext.New()
+	BuildGonextApp(app)
+	if err := app.ListenAndServe(gonext.ServerConfig{Host: %s, Port: %d}); err != nil {
+		log.Fatal(err)
+	}
+}
+`, quote(host), port)
+	formatted, err := format.Source([]byte(src))
+	if err != nil {
+		return src, err
 	}
 	return string(formatted), nil
 }

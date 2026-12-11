@@ -58,3 +58,30 @@ func TestRunInitCreatesGopressStarterProject(t *testing.T) {
 		}
 	}
 }
+
+func TestRunInitCreatesGonextStarterProject(t *testing.T) {
+	dir := t.TempDir()
+	var stdout, stderr strings.Builder
+	if code := run([]string{"init", "--framework", "gonext", "--dir", dir}, &stdout, &stderr); code != 0 {
+		t.Fatalf("expected 0, got %d stderr=%s", code, stderr.String())
+	}
+	read := func(path string) string {
+		b, err := os.ReadFile(filepath.Join(dir, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if m := read("gode.json"); !strings.Contains(m, `"framework": "gonext"`) {
+		t.Fatalf("manifest:\n%s", m)
+	}
+	for path, want := range map[string]string{
+		"src/app/layout.tsx":         "export default function RootLayout({ children }",
+		"src/app/page.tsx":           "export default async function Home({ searchParams }: Props)",
+		"src/app/api/hello/route.ts": "export async function GET()",
+	} {
+		if got := read(path); !strings.Contains(got, want) {
+			t.Fatalf("%s missing %q:\n%s", path, want, got)
+		}
+	}
+}
