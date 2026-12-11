@@ -306,6 +306,15 @@ func moduleCandidates(rootDir string, moduleDir string) []string {
 			filepath.Join(base, "..", moduleDir),
 		)
 	}
+	// An app inside the module's own repository, as gonext/examples/app:
+	// the ancestor of the project named after the module.
+	if abs, err := filepath.Abs(rootDir); err == nil && rootDir != "" {
+		for dir := abs; filepath.Dir(dir) != dir; dir = filepath.Dir(dir) {
+			if filepath.Base(dir) == moduleDir {
+				out = append(out, dir)
+			}
+		}
+	}
 	return out
 }
 
