@@ -178,7 +178,7 @@ const (
 	gopressModule  = "github.com/Gode-Ts/gopress"
 	gopressVersion = "v0.1.17"
 	gonextModule   = "github.com/Gode-Ts/gonext"
-	gonextVersion  = "v0.1.0"
+	gonextVersion  = "v0.1.1-0.20261213072130-780bad1364ba"
 )
 
 func GenerateWorkerGoMod(wrapperDir string, rootDir string, framework string) string {

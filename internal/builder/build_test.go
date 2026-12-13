@@ -143,9 +143,9 @@ func TestGenerateWorkerGoModForGonext(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := builder.GenerateWorkerGoMod(wrapperDir, appDir, "gonext")
-	if !strings.Contains(got, "github.com/Gode-Ts/gonext v0.1.0") || strings.Contains(got, "replace") ||
+	if !strings.Contains(got, "github.com/Gode-Ts/gonext v0.1.1-0.20261213072130-780bad1364ba\n") || strings.Contains(got, "replace") ||
 		strings.Contains(got, "gopress") || strings.Contains(got, "gode-runtime") {
-		t.Fatalf("tagged gonext go.mod:\n%s", got)
+		t.Fatalf("pinned gonext go.mod:\n%s", got)
 	}
 	gonextDir := filepath.Join(root, "gonext")
 	if err := os.MkdirAll(gonextDir, 0o755); err != nil {
