@@ -1,15 +1,19 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"syscall"
 
 	"github.com/Gode-Ts/gode-server/internal/builder"
 	"github.com/Gode-Ts/gode-server/internal/config"
@@ -147,11 +151,91 @@ func runDev(args []string, stdout, stderr io.Writer) int {
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	if err := supervisor.RunDev(context.Background(), supervisor.Options{ConfigPath: *cfgPath, Compiler: *compilerPath, Host: *host, Port: *port, Stdout: stdout, Stderr: stderr}); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	explicit := false
+	fs.Visit(func(f *flag.Flag) { explicit = explicit || f.Name == "config" })
+	if _, err := os.Stat(*cfgPath); err != nil && !explicit {
+		// At the root of a monorepo: every app with a gode.json.
+		cwd, _ := os.Getwd()
+		if root := supervisor.WorkspaceRoot(cwd); root == cwd {
+			apps := supervisor.WorkspaceApps(root)
+			if len(apps) == 0 {
+				fmt.Fprintf(stderr, "no gode.json in %s or in its workspace packages\n", root)
+				return 1
+			}
+			if *port != 0 && len(apps) > 1 {
+				fmt.Fprintln(stderr, "--port names one app's port: set each app's in its gode.json")
+				return 2
+			}
+			return devApps(ctx, root, apps, *compilerPath, *host, *port, stdout, stderr)
+		}
+	}
+	if err := supervisor.RunDev(ctx, supervisor.Options{ConfigPath: *cfgPath, Compiler: *compilerPath, Host: *host, Port: *port, Stdout: stdout, Stderr: stderr}); err != nil {
 		fmt.Fprintf(stderr, "%v\n", err)
 		return 1
 	}
 	return 0
+}
+
+// devApps runs gode dev for each app of a workspace at once, their output
+// prefixed with the app's directory, until ctx ends or one fails.
+func devApps(ctx context.Context, root string, apps []string, compilerPath, host string, port int, stdout, stderr io.Writer) int {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	type outcome struct {
+		app string
+		err error
+	}
+	done := make(chan outcome, len(apps))
+	var mu sync.Mutex
+	for _, app := range apps {
+		name, _ := filepath.Rel(root, filepath.Dir(app))
+		name = filepath.ToSlash(name)
+		fmt.Fprintf(stdout, "gode dev: %s\n", name)
+		out := &prefixWriter{mu: &mu, w: stdout, prefix: "[" + name + "] "}
+		errOut := &prefixWriter{mu: &mu, w: stderr, prefix: "[" + name + "] "}
+		go func(app, name string) {
+			err := supervisor.RunDev(ctx, supervisor.Options{ConfigPath: app, Compiler: compilerPath, Host: host, Port: port, Stdout: out, Stderr: errOut})
+			done <- outcome{name, err}
+		}(app, name)
+	}
+	code := 0
+	for range apps {
+		o := <-done
+		if o.err != nil && ctx.Err() == nil {
+			fmt.Fprintf(stderr, "[%s] %v\n", o.app, o.err)
+			code = 1
+			cancel()
+		}
+	}
+	return code
+}
+
+// prefixWriter writes each line with a prefix, whole lines at a time, so
+// apps writing at once do not mix their lines.
+type prefixWriter struct {
+	mu     *sync.Mutex
+	w      io.Writer
+	prefix string
+	buf    []byte
+}
+
+func (p *prefixWriter) Write(b []byte) (int, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.buf = append(p.buf, b...)
+	for {
+		i := bytes.IndexByte(p.buf, '\n')
+		if i < 0 {
+			break
+		}
+		if _, err := fmt.Fprintf(p.w, "%s%s\n", p.prefix, p.buf[:i]); err != nil {
+			return len(b), err
+		}
+		p.buf = p.buf[i+1:]
+	}
+	return len(b), nil
 }
 
 func runServe(args []string, stdout, stderr io.Writer) int {

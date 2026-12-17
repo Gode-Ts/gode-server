@@ -218,7 +218,10 @@ func watchLoop(ctx context.Context, cfg config.Config, rebuild func()) {
 
 func latestModTime(cfg config.Config) time.Time {
 	var latest time.Time
-	paths := []string{cfg.Abs(cfg.Entry), cfg.Path}
+	paths := []string{cfg.Abs(cfg.Entry), cfg.Path, filepath.Join(cfg.RootDir, "package.json")}
+	// In a monorepo, the workspace packages the app imports, which godec
+	// compiles with it.
+	paths = append(paths, WorkspacePackages(cfg.RootDir)...)
 	for _, root := range paths {
 		_ = filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 			if err != nil {
@@ -226,7 +229,7 @@ func latestModTime(cfg config.Config) time.Time {
 			}
 			if d.IsDir() {
 				name := d.Name()
-				if name == ".gode" || name == ".git" || name == "node_modules" {
+				if name == ".gode" || name == ".git" || name == "node_modules" || name == "dist" && path != root {
 					return filepath.SkipDir
 				}
 				return nil

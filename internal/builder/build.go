@@ -1,6 +1,7 @@
 package builder
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -89,6 +90,9 @@ func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, 
 		return "", "", "", err
 	}
 	if err := runCommand(ctx, resolved, "check", srcDir, "--config", cfg.Path, "--format", "json"); err != nil {
+		if d, ok := asDiagnostics(err, srcDir, entryDisplayDir(cfg)); ok {
+			return "", "", "", d
+		}
 		return "", "", "", err
 	}
 	if err := runCommand(ctx, resolved, "compile", srcDir, "--config", cfg.Path, "--out", wrapperDir, "--package", "main"); err != nil {
@@ -325,9 +329,62 @@ func runCommand(ctx context.Context, resolved compiler.Command, args ...string) 
 	cmd.Env = append(os.Environ(), "PATH=/opt/homebrew/Cellar/go/1.24.4/libexec/bin:"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%s %s failed: %w\n%s", resolved.Command, strings.Join(resolved.ArgsFor(args...), " "), err, string(out))
+		return &commandError{msg: fmt.Sprintf("%s %s failed: %v\n%s", resolved.Command, strings.Join(resolved.ArgsFor(args...), " "), err, string(out)), out: out}
 	}
 	return nil
+}
+
+// commandError is a godec run that failed, with what it wrote.
+type commandError struct {
+	msg string
+	out []byte
+}
+
+func (e *commandError) Error() string { return e.msg }
+
+// Diagnostics are the errors godec check found, one a line as
+// file:line:column CODE severity: message, the files of the work copy
+// named as the app's.
+type Diagnostics struct {
+	Lines []string
+}
+
+func (d *Diagnostics) Error() string {
+	return "godec found problems in the TypeScript:\n" + strings.Join(d.Lines, "\n")
+}
+
+// asDiagnostics reads the JSON godec check wrote on err.
+func asDiagnostics(err error, srcDir, displayDir string) (*Diagnostics, bool) {
+	ce, ok := err.(*commandError)
+	if !ok {
+		return nil, false
+	}
+	start := bytes.IndexByte(ce.out, '[')
+	if start < 0 {
+		return nil, false
+	}
+	var list []struct {
+		Code     string `json:"code"`
+		Severity string `json:"severity"`
+		Message  string `json:"message"`
+		File     string `json:"file"`
+		Start    struct {
+			Line   int `json:"line"`
+			Column int `json:"column"`
+		} `json:"start"`
+	}
+	if json.Unmarshal(ce.out[start:], &list) != nil || len(list) == 0 {
+		return nil, false
+	}
+	d := &Diagnostics{}
+	for _, item := range list {
+		file := item.File
+		if rel, err := filepath.Rel(srcDir, file); err == nil && !strings.HasPrefix(rel, "..") {
+			file = filepath.Join(displayDir, rel)
+		}
+		d.Lines = append(d.Lines, fmt.Sprintf("%s:%d:%d %s %s: %s", file, item.Start.Line, item.Start.Column, item.Code, item.Severity, item.Message))
+	}
+	return d, true
 }
 
 func buildID(cfg config.Config) string {

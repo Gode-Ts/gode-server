@@ -1,4 +1,39 @@
-# Building a local Gode workspace
+# Gode in a monorepo
+
+A pnpm workspace (`pnpm-workspace.yaml`) or an npm/yarn one (`"workspaces"`
+in the root package.json) needs no Gode manifest. Each app keeps its
+`gode.json` and its package.json, and imports the workspace's packages by
+name, as Node does:
+
+```ts
+import { createItem } from "@acme/domain"        // packages/domain
+import type { ItemResponse } from "@acme/contracts"
+```
+
+godec compiles those packages with the app, as its own TypeScript, found
+through the links pnpm makes in `node_modules`; npm packages stay
+JavaScript, bundled from the node_modules of the package that imports them.
+
+`gode dev` at the workspace root runs every app that has a `gode.json`, each
+on its own port, their output prefixed with the app's directory:
+
+```
+$ gode dev --host 0.0.0.0
+gode dev: apps/api
+gode dev: apps/web
+[apps/api] gode dev serving 0.0.0.0:8081 via http://127.0.0.1:45199
+[apps/web] gode dev serving 0.0.0.0:8080 via http://127.0.0.1:38303
+```
+
+`--host` applies to every app; ports come from each `gode.json`. In an app,
+`gode dev` watches its sources, its `gode.json` and package.json, and the
+workspace packages it depends on, directly or through one another, so a
+change in `packages/domain` rebuilds every app that uses it. A build that
+fails prints the problems as `file:line:column CODE severity: message` in
+the package's own file and keeps serving the last version that built.
+Ctrl+C stops every app and its worker.
+
+# Building a local Gode workspace with a manifest
 
 Declare packages in `gode.workspace.json` at the workspace root. Paths in
 `dir` are relative to the manifest. Paths in `config` and `entry` are
