@@ -31,17 +31,17 @@ func WorkspaceRoot(dir string) string {
 	}
 }
 
-// WorkspacePackages are the directories of the workspace packages the
-// package in appDir depends on, directly or through one another: those
-// its node_modules links to inside the workspace, which godec compiles
-// with the app. gode dev watches them.
+// WorkspacePackages are the directories of the source packages the
+// package in appDir depends on, directly or through one another: those its
+// node_modules links to outside any node_modules, in the workspace or in
+// another checkout (link:, file:), which godec compiles with the app.
+// gode dev watches them.
 func WorkspacePackages(appDir string) []string {
 	root := WorkspaceRoot(appDir)
-	if root == "" {
-		return nil
-	}
-	if r, err := filepath.EvalSymlinks(root); err == nil {
-		root = r
+	if root != "" {
+		if r, err := filepath.EvalSymlinks(root); err == nil {
+			root = r
+		}
 	}
 	seen := map[string]bool{}
 	var out []string
@@ -81,20 +81,17 @@ func WorkspacePackages(appDir string) []string {
 }
 
 // linkedPackage is where the dependency name of the package in dir lives,
-// when that is inside the workspace root and not in a node_modules.
+// when that is not in a node_modules: a package of the workspace, or of
+// another checkout that a link: or file: dependency points to.
 func linkedPackage(dir, root, name string) string {
 	for d := dir; ; d = filepath.Dir(d) {
 		link := filepath.Join(d, "node_modules", filepath.FromSlash(name))
 		if _, err := os.Lstat(link); err == nil {
 			real, err := filepath.EvalSymlinks(link)
-			if err != nil {
+			if err != nil || real == root {
 				return ""
 			}
-			rel, err := filepath.Rel(root, real)
-			if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-				return ""
-			}
-			for _, part := range strings.Split(rel, string(filepath.Separator)) {
+			for _, part := range strings.Split(filepath.ToSlash(real), "/") {
 				if part == "node_modules" {
 					return ""
 				}

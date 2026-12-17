@@ -14,6 +14,13 @@ import (
 // which depends on packages/contracts; apps/web also links a package from
 // outside the workspace and has an npm package in node_modules.
 func workspace(t *testing.T) string {
+	root, _ := workspaceAndOutside(t)
+	return root
+}
+
+// workspaceAndOutside is workspace, and the directory of the package it
+// links from outside.
+func workspaceAndOutside(t *testing.T) (string, string) {
 	t.Helper()
 	root := t.TempDir()
 	if r, err := filepath.EvalSymlinks(root); err == nil {
@@ -49,17 +56,24 @@ func workspace(t *testing.T) string {
 	write("apps/web/node_modules/left-pad/package.json", `{"name":"left-pad"}`)
 	link("../../../../packages/domain", "apps/web/node_modules/@w/domain")
 	link("../../../contracts", "packages/domain/node_modules/@w/contracts")
-	link(t.TempDir(), "apps/web/node_modules/outside")
-	return root
+	outside := t.TempDir()
+	if r, err := filepath.EvalSymlinks(outside); err == nil {
+		outside = r
+	}
+	os.WriteFile(filepath.Join(outside, "package.json"), []byte(`{"name":"outside"}`), 0o644)
+	link(outside, "apps/web/node_modules/outside")
+	return root, outside
 }
 
 func TestWorkspacePackages(t *testing.T) {
-	root := workspace(t)
+	root, outside := workspaceAndOutside(t)
 	if got := WorkspaceRoot(filepath.Join(root, "apps", "web", "src")); got != root {
 		t.Fatalf("root = %q, want %q", got, root)
 	}
+	// The package linked from another checkout is compiled with the app
+	// too, so it is watched; left-pad, in node_modules, is not.
 	got := WorkspacePackages(filepath.Join(root, "apps", "web"))
-	want := []string{filepath.Join(root, "packages", "domain"), filepath.Join(root, "packages", "contracts")}
+	want := []string{filepath.Join(root, "packages", "domain"), filepath.Join(root, "packages", "contracts"), outside}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("packages = %q, want %q", got, want)
 	}
@@ -68,6 +82,14 @@ func TestWorkspacePackages(t *testing.T) {
 	}
 	if got := WorkspacePackages(t.TempDir()); got != nil {
 		t.Fatalf("outside a workspace, got %q", got)
+	}
+	// An app of no workspace that links a package of another checkout.
+	app := t.TempDir()
+	os.WriteFile(filepath.Join(app, "package.json"), []byte(`{"name":"app","dependencies":{"outside":"link:x"}}`), 0o644)
+	os.MkdirAll(filepath.Join(app, "node_modules"), 0o755)
+	os.Symlink(outside, filepath.Join(app, "node_modules", "outside"))
+	if got := WorkspacePackages(app); !reflect.DeepEqual(got, []string{outside}) {
+		t.Fatalf("app of no workspace: packages = %q, want %q", got, []string{outside})
 	}
 }
 

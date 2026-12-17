@@ -11,8 +11,12 @@ import type { ItemResponse } from "@acme/contracts"
 ```
 
 godec compiles those packages with the app, as its own TypeScript, found
-through the links pnpm makes in `node_modules`; npm packages stay
-JavaScript, bundled from the node_modules of the package that imports them.
+through the links pnpm makes in `node_modules`. So it does with packages of
+another checkout the app links (`"@zentra-os/core":
+"link:../zentra/packages/core"`, or `file:`): whatever `node_modules` links
+to outside a `node_modules` is source at hand. npm packages installed into
+`node_modules` stay JavaScript, bundled from the node_modules of the
+package that imports them.
 
 `gode dev` at the workspace root runs every app that has a `gode.json`, each
 on its own port, their output prefixed with the app's directory:
@@ -27,8 +31,10 @@ gode dev: apps/web
 
 `--host` applies to every app; ports come from each `gode.json`. In an app,
 `gode dev` watches its sources, its `gode.json` and package.json, and the
-workspace packages it depends on, directly or through one another, so a
-change in `packages/domain` rebuilds every app that uses it. A build that
+packages it compiles with it, of the workspace or linked from another
+checkout, directly or through one another, so a change in
+`packages/domain` or in a linked `@zentra-os/core` rebuilds every app that
+uses it. A build that
 fails prints the problems as `file:line:column CODE severity: message` in
 the package's own file and keeps serving the last version that built.
 Each app runs in its own directory, as under pnpm or turbo: `public/` and
