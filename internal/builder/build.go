@@ -19,12 +19,13 @@ import (
 )
 
 type Options struct {
-	ConfigPath string
-	Output     string
-	Compiler   string
-	RootDir    string
-	Host       string
-	Port       int
+	SourceDependencies []SourceDependency
+	ConfigPath         string
+	Output             string
+	Compiler           string
+	RootDir            string
+	Host               string
+	Port               int
 }
 
 type Result struct {
@@ -51,7 +52,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	workDir, srcDir, wrapperDir, err := prepare(ctx, cfg, resolved, buildID(cfg))
+	workDir, srcDir, wrapperDir, err := prepare(ctx, cfg, resolved, buildID(cfg), opts.SourceDependencies)
 	if err != nil {
 		return Result{}, err
 	}
@@ -67,7 +68,7 @@ func Build(ctx context.Context, opts Options) (Result, error) {
 
 // prepare copies the TypeScript sources into a fresh work directory, compiles
 // them with godec and writes the Go wrapper module next to the generated code.
-func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, id string) (workDir, srcDir, wrapperDir string, err error) {
+func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, id string, deps []SourceDependency) (workDir, srcDir, wrapperDir string, err error) {
 	workRoot := cfg.Abs(cfg.Build.WorkDir)
 	if err := os.MkdirAll(workRoot, 0o755); err != nil {
 		return "", "", "", err
@@ -78,7 +79,7 @@ func prepare(ctx context.Context, cfg config.Config, resolved compiler.Command, 
 	if err := os.RemoveAll(workDir); err != nil {
 		return "", "", "", err
 	}
-	if err := copyDir(cfg.Abs(cfg.Entry), srcDir); err != nil {
+	if err := StageSources(cfg.Abs(cfg.Entry), srcDir, deps); err != nil {
 		return "", "", "", err
 	}
 	if err := os.WriteFile(filepath.Join(srcDir, "gode_prelude.ts"), []byte(GeneratePrelude(cfg)), 0o644); err != nil {
@@ -164,7 +165,7 @@ func Check(ctx context.Context, cfg config.Config, compilerPath string) error {
 	if err != nil {
 		return err
 	}
-	workDir, srcDir, wrapperDir, err := prepare(ctx, cfg, resolved, "check-"+buildID(cfg))
+	workDir, srcDir, wrapperDir, err := prepare(ctx, cfg, resolved, "check-"+buildID(cfg), nil)
 	if err != nil {
 		return err
 	}

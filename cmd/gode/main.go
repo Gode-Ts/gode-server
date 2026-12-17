@@ -24,10 +24,12 @@ func main() {
 
 func run(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: gode <init|check|build|dev|serve|version>")
+		fmt.Fprintln(stderr, "usage: gode <init|check|build|dev|serve|workspace|version>")
 		return 2
 	}
 	switch args[0] {
+	case "workspace":
+		return runWorkspace(args[1:], stdout, stderr)
 	case "version":
 		fmt.Fprintf(stdout, "gode %s\n", version)
 		return 0
