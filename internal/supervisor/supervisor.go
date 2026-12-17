@@ -154,6 +154,9 @@ func (w *worker) stop() error {
 func startWorker(ctx context.Context, binary string, cfg config.Config, stdout io.Writer, stderr io.Writer) (*worker, error) {
 	handshake := filepath.Join(cfg.Abs(cfg.Build.WorkDir), fmt.Sprintf("worker-%d.addr", time.Now().UnixNano()))
 	cmd := exec.CommandContext(ctx, binary)
+	// The app runs in its own directory, as each app of a monorepo does
+	// under pnpm or turbo: public/ and relative paths are the app's.
+	cmd.Dir = cfg.RootDir
 	cmd.Stdout = stdout
 	cmd.Stderr = stderr
 	cmd.Env = append(os.Environ(), "GODE_WORKER_ADDR=127.0.0.1:0", "GODE_WORKER_HANDSHAKE="+handshake)

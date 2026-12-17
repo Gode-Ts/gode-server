@@ -31,6 +31,8 @@ workspace packages it depends on, directly or through one another, so a
 change in `packages/domain` rebuilds every app that uses it. A build that
 fails prints the problems as `file:line:column CODE severity: message` in
 the package's own file and keeps serving the last version that built.
+Each app runs in its own directory, as under pnpm or turbo: `public/` and
+relative paths (a SQLite file, `process.cwd()`) are the app's.
 Ctrl+C stops every app and its worker.
 
 # Building a local Gode workspace with a manifest
